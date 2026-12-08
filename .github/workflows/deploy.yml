@@ -1,0 +1,47 @@
+name: Build and Push to Docker Hub from GitOps PR Merge
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+jobs:
+  build-and-push:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout GitOps repo
+        uses: actions/checkout@v4
+        with:
+          path: gitops
+
+      - name: Checkout App repo
+        uses: actions/checkout@v4
+        with:
+          repository: SEU_USUARIO_OU_ORG/app-repo
+          token: ${{ secrets.GH_PAT }}
+          path: app
+
+      - name: Apply GitOps config to App
+        run: |
+          # Exemplo: se houver um Dockerfile customizado no repo GitOps para o ambiente
+          if [ -f gitops/docker/Dockerfile.prod ]; then
+            cp gitops/docker/Dockerfile.prod app/Dockerfile
+          fi
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./app
+          file: ./app/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/minha-app:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/minha-app:${{ github.sha }}
