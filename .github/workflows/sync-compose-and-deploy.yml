@@ -1,0 +1,66 @@
+name: Sync Compose to app-code and Push to Docker Hub
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+    paths:
+      - "compose/**"
+
+jobs:
+  sync-and-publish:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout app-gitops
+        uses: actions/checkout@v4
+        with:
+          path: gitops
+
+      - name: Checkout app-code
+        uses: actions/checkout@v4
+        with:
+          repository: SEU_USUARIO_OU_ORG/app-code
+          token: ${{ secrets.APP_CODE_REPO_TOKEN }}
+          path: code
+
+      - name: Install yq
+        run: |
+          sudo curl -L "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64" -o /usr/local/bin/yq
+          sudo chmod +x /usr/local/bin/yq
+
+      - name: Merge mongo service and volume into app-code docker-compose.yml
+        run: |
+          yq eval-all '
+            select(fileIndex == 0) * select(fileIndex == 1)
+          ' code/docker-compose.yml gitops/compose/mongo.yml > code/docker-compose.merged.yml
+          mv code/docker-compose.merged.yml code/docker-compose.yml
+
+      - name: Commit and push updated docker-compose.yml to app-code
+        run: |
+          cd code
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docker-compose.yml
+          if git diff --staged --quiet; then
+            echo "Nenhuma alteracao no docker-compose.yml"
+          else
+            git commit -m "chore(compose): sync mongo config from app-gitops"
+            git push origin HEAD
+          fi
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push app image to Docker Hub
+        uses: docker/build-push-action@v6
+        with:
+          context: ./code
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/app-code:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/app-code:${{ github.sha }}
