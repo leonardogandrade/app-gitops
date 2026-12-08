@@ -3,9 +3,8 @@ name: Sync Compose to app-code and Push to Docker Hub
 on:
   pull_request:
     types: [closed]
-    branches: [main]
-    paths:
-      - "compose/**"
+    branches:
+      - main
 
 jobs:
   sync-and-publish:
