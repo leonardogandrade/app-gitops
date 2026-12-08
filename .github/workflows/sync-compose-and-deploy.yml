@@ -20,7 +20,7 @@ jobs:
       - name: Checkout app-code
         uses: actions/checkout@v4
         with:
-          repository: SEU_USUARIO_OU_ORG/app-code
+          repository: $ {{ secrets.REPO_OWNER }}/app-code
           token: ${{ secrets.APP_CODE_REPO_TOKEN }}
           path: code
 
