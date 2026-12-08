@@ -33,7 +33,7 @@ jobs:
         run: |
           yq eval-all '
             select(fileIndex == 0) * select(fileIndex == 1)
-          ' code/docker-compose.yml gitops/compose/mongo.yml > code/docker-compose.merged.yml
+          ' code/docker-compose.yml gitops/app-code/compose/mongo.yml > code/docker-compose.merged.yml
           mv code/docker-compose.merged.yml code/docker-compose.yml
 
       - name: Commit and push updated docker-compose.yml to app-code
